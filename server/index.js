@@ -82,12 +82,16 @@ app.post("/api/search", async (req, res) => {
   } catch (e) { res.status(502).json({ error: e.message }); }
 });
 
-app.listen(PORT, () => {
-  console.log(`\n🚀 Debate Cascade proxy  →  http://localhost:${PORT}`);
-  console.log(`   Groq:    ${process.env.GROQ_API_KEY ? "✅ ready" : "❌ missing — add GROQ_API_KEY to .env"}`);
-  console.log(`   Finnhub: ${process.env.FINNHUB_API_KEY ? "✅ ready" : "⚠️  not set (stocks disabled)"}`);
-  console.log(`   GNews:   ${process.env.GNEWS_API_KEY ? "✅ ready" : "⚠️  not set (news disabled)"}`);
-  console.log(`   NASA:    ${process.env.NASA_API_KEY ? "✅ ready" : "ℹ️  using DEMO_KEY"}`);
-  console.log(`   Serper:  ${process.env.SERPER_API_KEY ? "✅ ready" : "⚠️  not set (web search disabled)"}`);
-  console.log(`\n   Frontend → http://localhost:3000\n`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`\n🚀 Debate Cascade proxy  →  http://localhost:${PORT}`);
+    console.log(`   Groq:    ${process.env.GROQ_API_KEY ? "✅ ready" : "❌ missing — add GROQ_API_KEY to .env"}`);
+    console.log(`   Finnhub: ${process.env.FINNHUB_API_KEY ? "✅ ready" : "⚠️  not set (stocks disabled)"}`);
+    console.log(`   GNews:   ${process.env.GNEWS_API_KEY ? "✅ ready" : "⚠️  not set (news disabled)"}`);
+    console.log(`   NASA:    ${process.env.NASA_API_KEY ? "✅ ready" : "ℹ️  using DEMO_KEY"}`);
+    console.log(`   Serper:  ${process.env.SERPER_API_KEY ? "✅ ready" : "⚠️  not set (web search disabled)"}`);
+    console.log(`\n   Frontend → http://localhost:3000\n`);
+  });
+}
+
+export default app;
