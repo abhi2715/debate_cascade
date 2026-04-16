@@ -46,9 +46,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = 3001;
-app.use(cors({ origin: ["http://localhost:3000", "http://localhost:3001"] }));
+const PORT = process.env.PORT || 3001;
+app.use(cors());
 app.use(express.json({ limit: "50mb" }));
+
+// ─── Serve built frontend in production ───────────────────────────────────────
+const distPath = path.join(__dirname, "..", "dist");
+import fs from "fs";
+if (fs.existsSync(distPath)) {
+  app.use(express.static(distPath));
+}
 
 // ─── File Upload Config ───────────────────────────────────────────────────────
 const upload = multer({
@@ -520,10 +527,19 @@ app.get("/api/debate/stream", (req, res) => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// CATCH-ALL — Serve frontend for any non-API route (SPA support)
+// ═══════════════════════════════════════════════════════════════════════════════
+if (fs.existsSync(distPath)) {
+  app.get("*", (req, res) => {
+    res.sendFile(path.join(distPath, "index.html"));
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // START SERVER
 // ═══════════════════════════════════════════════════════════════════════════════
-app.listen(PORT, "127.0.0.1", () => {
-  console.log(`\n🚀 Debate Cascade proxy  →  http://127.0.0.1:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`\n🚀 Debate Cascade  →  http://0.0.0.0:${PORT}`);
   console.log(`   Groq:    ${process.env.GROQ_API_KEY ? "✅ ready" : "❌ MISSING"}`);
   console.log(`   Bytez:   ${process.env.BYTEZ_API_KEY ? "✅ ready" : "❌ MISSING"}`);
   console.log(`   NVIDIA:  ${process.env.NVIDIA_API_KEY ? "✅ ready" : "❌ MISSING"}`);
@@ -531,7 +547,7 @@ app.listen(PORT, "127.0.0.1", () => {
   console.log(`   GNews:   ${process.env.GNEWS_API_KEY ? "✅ ready" : "❌ MISSING"}`);
   console.log(`   NASA:    ${process.env.NASA_API_KEY ? "✅ ready" : "❌ MISSING"}`);
   console.log(`   Serper:  ${process.env.SERPER_API_KEY ? "✅ ready" : "❌ MISSING"}`);
-  console.log(`\n   Frontend → http://localhost:3000\n`);
+  console.log(``);
 });
 
 export default app;

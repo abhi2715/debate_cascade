@@ -8,6 +8,8 @@
     "client": "vite --port 3000",
     "server": "node server/index.js",
     "build": "vite build",
+    "render-build": "vite build",
+    "start": "node server/index.js",
     "preview": "vite preview"
   },
   "dependencies": {
