@@ -5,6 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Debate Cascade · AVT</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Preconnect to Google Fonts for faster loading -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Load fonts via link tags (faster than CSS @import) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800;900&family=Syne:wght@700;800;900&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,700&display=swap" rel="stylesheet" />
+    <style>
+      /* Hide content until fonts are loaded to prevent FOUT */
+      html { visibility: hidden; }
+      html.fonts-ready { visibility: visible; }
+    </style>
+    <script>
+      // Show content once fonts load (or after 300ms max to avoid blank screen)
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function() { document.documentElement.classList.add('fonts-ready'); });
+      }
+      setTimeout(function() { document.documentElement.classList.add('fonts-ready'); }, 300);
+    </script>
   </head>
   <body>
     <div id="root"></div>

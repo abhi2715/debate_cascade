@@ -9,7 +9,7 @@ export default defineConfig({
     // This is how Groq key stays safe — it never touches the browser
     proxy: {
       "/api": {
-        target: "http://localhost:3001",
+        target: "http://127.0.0.1:3001",
         changeOrigin: true,
       },
     },
