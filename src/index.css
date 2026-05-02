@@ -233,3 +233,110 @@ input[type=text]::placeholder, textarea::placeholder { color: #9ca3af; }
   50% { transform: translate(30px, -50px) scale(1.1); }
   100% { transform: translate(-40px, 40px) scale(0.95); }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — Touch Device Cursor Fix
+   ═══════════════════════════════════════════════════════════════════════════════ */
+@media (hover: none), (pointer: coarse) {
+  html, body { cursor: auto !important; }
+  button, textarea, input, a, [data-h] { cursor: auto !important; }
+  input[type=password] { cursor: auto !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — Mobile Sidebar Overlay
+   ═══════════════════════════════════════════════════════════════════════════════ */
+.mobile-sidebar-overlay {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(2px);
+    z-index: 299;
+    animation: fadeUp 0.2s ease;
+  }
+
+  .mobile-sidebar-left {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    z-index: 300 !important;
+    box-shadow: 8px 0 40px rgba(0, 0, 0, 0.15) !important;
+    max-width: 85vw !important;
+  }
+
+  .mobile-sidebar-right {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    z-index: 300 !important;
+    box-shadow: -8px 0 40px rgba(0, 0, 0, 0.15) !important;
+    max-width: 85vw !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — Tablet (≤1024px)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1024px) {
+  .agent-bubble {
+    padding: 14px 16px;
+  }
+
+  .debate-text {
+    font-size: 0.82rem;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — Mobile (≤768px)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+  .agent-bubble {
+    padding: 12px 14px;
+    border-radius: 12px;
+    margin-bottom: 8px;
+  }
+
+  .debate-text {
+    font-size: 0.8rem;
+    line-height: 1.7;
+  }
+
+  .typing-indicator {
+    padding: 8px 12px;
+  }
+
+  .orb-1 { width: 200px; height: 200px; }
+  .orb-2 { width: 250px; height: 250px; }
+  .orb-3 { width: 150px; height: 150px; }
+  .orb-4 { width: 180px; height: 180px; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — Small Mobile (≤480px)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 480px) {
+  .agent-bubble {
+    padding: 10px 12px;
+    border-radius: 10px;
+    margin-bottom: 6px;
+  }
+
+  .debate-text {
+    font-size: 0.78rem;
+    line-height: 1.65;
+  }
+
+  .orb-1 { width: 150px; height: 150px; }
+  .orb-2 { width: 180px; height: 180px; }
+  .orb-3 { width: 100px; height: 100px; }
+  .orb-4 { width: 120px; height: 120px; }
+}

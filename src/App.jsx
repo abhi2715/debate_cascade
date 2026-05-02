@@ -14,6 +14,37 @@ import ImageUpload from "./components/ImageUpload.jsx";
 import RAGSourcesBadge from "./components/RAGSourcesBadge.jsx";
 import Auth from "./components/Auth.jsx";
 
+// ─── Responsive Hook ─────────────────────────────────────────────────────────
+function useIsMobile(breakpoint = 768) {
+  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth <= breakpoint);
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${breakpoint}px)`);
+    const handler = (e) => setIsMobile(e.matches);
+    mq.addEventListener("change", handler);
+    setIsMobile(mq.matches);
+    return () => mq.removeEventListener("change", handler);
+  }, [breakpoint]);
+  return isMobile;
+}
+function useIsTablet() {
+  const [isTablet, setIsTablet] = useState(() => typeof window !== "undefined" && window.innerWidth <= 1024);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1024px)");
+    const handler = (e) => setIsTablet(e.matches);
+    mq.addEventListener("change", handler);
+    setIsTablet(mq.matches);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+  return isTablet;
+}
+function useIsTouchDevice() {
+  const [isTouch, setIsTouch] = useState(() => typeof window !== "undefined" && ("ontouchstart" in window || navigator.maxTouchPoints > 0));
+  useEffect(() => {
+    setIsTouch("ontouchstart" in window || navigator.maxTouchPoints > 0);
+  }, []);
+  return isTouch;
+}
+
 // ─── Markdown Renderer ───────────────────────────────────────────────────────
 function MD({ text, size = "0.82rem" }) {
   if (!text) return null;
@@ -25,21 +56,24 @@ function MD({ text, size = "0.82rem" }) {
   return <span style={{ fontSize: size, lineHeight: 1.85, fontFamily: "'Inter', sans-serif" }} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-// ─── Custom Cursor ────────────────────────────────────────────────────────────
+// ─── Custom Cursor (hidden on touch devices) ─────────────────────────────────
 function CursorGlow() {
+  const isTouch = useIsTouchDevice();
   const dotRef = useRef(null), auraRef = useRef(null), trailRef = useRef(null);
   const mouse = useRef({ x: -400, y: -400 }), smooth = useRef({ x: -400, y: -400 }), trail = useRef({ x: -400, y: -400 });
   const raf = useRef();
   const [clicking, setClicking] = useState(false);
   const [hovering, setHovering] = useState(false);
   useEffect(() => {
+    if (isTouch) return;
     const onMove = (e) => { mouse.current = { x: e.clientX, y: e.clientY }; const el = document.elementFromPoint(e.clientX, e.clientY); setHovering(!!(el && (el.tagName === "BUTTON" || el.closest("button") || el.tagName === "TEXTAREA" || el.closest("[data-h]")))); };
     const onDown = () => setClicking(true), onUp = () => setClicking(false);
     window.addEventListener("mousemove", onMove); window.addEventListener("mousedown", onDown); window.addEventListener("mouseup", onUp);
     const tick = () => { smooth.current.x += (mouse.current.x - smooth.current.x) * 0.1; smooth.current.y += (mouse.current.y - smooth.current.y) * 0.1; trail.current.x += (mouse.current.x - trail.current.x) * 0.045; trail.current.y += (mouse.current.y - trail.current.y) * 0.045; const t = (x, y) => `translate(${x}px,${y}px) translate(-50%,-50%)`; if (dotRef.current) dotRef.current.style.transform = t(mouse.current.x, mouse.current.y); if (auraRef.current) auraRef.current.style.transform = t(smooth.current.x, smooth.current.y); if (trailRef.current) trailRef.current.style.transform = t(trail.current.x, trail.current.y); raf.current = requestAnimationFrame(tick); };
     raf.current = requestAnimationFrame(tick);
     return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mousedown", onDown); window.removeEventListener("mouseup", onUp); cancelAnimationFrame(raf.current); };
-  }, []);
+  }, [isTouch]);
+  if (isTouch) return null;
   return (<><div ref={trailRef} style={{ position: "fixed", top: 0, left: 0, pointerEvents: "none", zIndex: 99998, width: 500, height: 500, borderRadius: "50%", background: "radial-gradient(circle,rgba(124,111,224,0.07) 0%,transparent 65%)", willChange: "transform" }} /><div ref={auraRef} style={{ position: "fixed", top: 0, left: 0, pointerEvents: "none", zIndex: 99999, width: hovering ? 54 : 34, height: hovering ? 54 : 34, borderRadius: "50%", background: clicking ? "rgba(80,68,180,0.28)" : "rgba(80,68,180,0.12)", border: `1px solid rgba(80,68,180,${hovering ? 0.75 : 0.4})`, willChange: "transform", transition: "width 0.22s ease,height 0.22s ease,background 0.12s,border-color 0.22s", boxShadow: hovering ? "0 0 22px rgba(80,68,180,0.5)" : "none" }} /><div ref={dotRef} style={{ position: "fixed", top: 0, left: 0, pointerEvents: "none", zIndex: 100000, width: clicking ? 5 : 8, height: clicking ? 5 : 8, borderRadius: "50%", background: "#4A3DB8", willChange: "transform", boxShadow: "0 0 12px #4A3DB8,0 0 28px #7C6FE088", transition: "width 0.1s,height 0.1s" }} /></>);
 }
 
@@ -56,9 +90,10 @@ function Bar({ v, color, delay = 0 }) {
   return <div style={{ background: "#e8ede8", borderRadius: 3, height: 4, overflow: "hidden" }}><div style={{ width: `${w}%`, height: "100%", background: color, borderRadius: 3, transition: "width 1s cubic-bezier(0.4,0,0.2,1)", boxShadow: `0 0 8px ${color}88` }} /></div>;
 }
 
-// ─── Sidebar ──────────────────────────────────────────────────────────────────
-function Sidebar({ open, width, side, children }) {
-  return <div style={{ width: open ? width : 0, minWidth: 0, flexShrink: 0, overflow: "hidden", transition: "width 0.5s cubic-bezier(0.4,0,0.2,1)", background: "#f5f6f8", ...(side === "left" ? { borderRight: "1px solid #e5e7eb" } : { borderLeft: "1px solid #e5e7eb" }) }}><div style={{ width, height: "100%", overflowY: "auto", overflowX: "hidden", opacity: open ? 1 : 0, transform: open ? "none" : side === "left" ? "translateX(-20px)" : "translateX(20px)", transition: `opacity 0.3s ease ${open ? "0.18s" : "0s"},transform 0.4s cubic-bezier(0.4,0,0.2,1) ${open ? "0.12s" : "0s"}` }}>{children}</div></div>;
+// ─── Sidebar (mobile overlay support) ─────────────────────────────────────────
+function Sidebar({ open, width, side, children, isMobile, onClose }) {
+  const mobileClass = isMobile ? (side === "left" ? "mobile-sidebar-left" : "mobile-sidebar-right") : "";
+  return <div className={mobileClass} style={{ width: open ? (isMobile ? Math.min(width, window.innerWidth * 0.85) : width) : 0, minWidth: 0, flexShrink: 0, overflow: "hidden", transition: "width 0.5s cubic-bezier(0.4,0,0.2,1)", background: "#f5f6f8", ...(side === "left" ? { borderRight: "1px solid #e5e7eb" } : { borderLeft: "1px solid #e5e7eb" }) }}><div style={{ width: isMobile ? Math.min(width, window.innerWidth * 0.85) : width, height: "100%", overflowY: "auto", overflowX: "hidden", opacity: open ? 1 : 0, transform: open ? "none" : side === "left" ? "translateX(-20px)" : "translateX(20px)", transition: `opacity 0.3s ease ${open ? "0.18s" : "0s"},transform 0.4s cubic-bezier(0.4,0,0.2,1) ${open ? "0.12s" : "0s"}` }}>{children}</div></div>;
 }
 
 // ─── Toolbar Button ───────────────────────────────────────────────────────────
@@ -154,14 +189,11 @@ function StatsPanel({ onClose, user, onLogout }) {
 }
 
 // ─── Animated Placeholder ───────────────────────────────────────────────────
-function AnimatedPlaceholder({ user }) {
+function AnimatedPlaceholder({ user, isMobile }) {
   const [idx, setIdx] = useState(0);
-  const phrases = [
-    "Is Bit Coin good investment in 2026",
-    "How far is Black Hole from Earth",
-    "Summarise the attached pdf",
-    "What is the reason behind recent weather fluctuations"
-  ];
+  const phrases = isMobile
+    ? ["Bitcoin in 2026?", "Black Hole distance?", "Summarise PDF", "Weather changes?"]
+    : ["Is Bit Coin good investment in 2026", "How far is Black Hole from Earth", "Summarise the attached pdf", "What is the reason behind recent weather fluctuations"];
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -171,13 +203,13 @@ function AnimatedPlaceholder({ user }) {
   }, []);
 
   return (
-    <div style={{ position: "absolute", top: 12, left: 16, pointerEvents: "none", width: "calc(100% - 32px)", height: "calc(100% - 24px)", overflow: "hidden", zIndex: 1 }}>
-      <div style={{ fontSize: "0.95rem", color: "#7C6FE0", fontWeight: 800, marginBottom: 8, fontFamily: "'Syne', sans-serif" }}>
+    <div style={{ position: "absolute", top: isMobile ? 8 : 12, left: isMobile ? 12 : 16, pointerEvents: "none", width: isMobile ? "calc(100% - 24px)" : "calc(100% - 32px)", height: "calc(100% - 24px)", overflow: "hidden", zIndex: 1 }}>
+      <div style={{ fontSize: isMobile ? "0.82rem" : "0.95rem", color: "#7C6FE0", fontWeight: 800, marginBottom: isMobile ? 4 : 8, fontFamily: "'Syne', sans-serif" }}>
         Hey {user?.name || "Operator"}, let's debate.
       </div>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <span style={{ fontSize: "0.85rem", color: "#4b5563" }}>Ask anything, e.g.</span>
-        <div style={{ position: "relative", height: "1.2rem", flex: 1, overflow: "hidden" }}>
+      <div style={{ display: "flex", gap: isMobile ? 4 : 8, alignItems: "center", flexWrap: isMobile ? "wrap" : "nowrap" }}>
+        <span style={{ fontSize: isMobile ? "0.75rem" : "0.85rem", color: "#4b5563" }}>{isMobile ? "e.g." : "Ask anything, e.g."}</span>
+        <div style={{ position: "relative", height: "1.2rem", flex: 1, overflow: "hidden", minWidth: 0 }}>
           {phrases.map((p, i) => (
             <div
               key={i}
@@ -192,6 +224,9 @@ function AnimatedPlaceholder({ user }) {
                 color: "#9B8FE8",
                 fontWeight: 600,
                 whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                fontSize: isMobile ? "0.75rem" : "inherit",
                 fontFamily: "'Inter', sans-serif"
               }}
             >
@@ -323,6 +358,10 @@ function MiniAgentCard({ step, loading }) {
 // MAIN APP COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════════
 export default function App() {
+  // ─── Responsive hooks ──────────────────────────────────────────────────────
+  const isMobile = useIsMobile();
+  const isTablet = useIsTablet();
+
   // ─── Existing state ─────────────────────────────────────────────────────────
   const [q, setQ] = useState("");
   const [history, setHistory] = useState([]);
@@ -333,8 +372,8 @@ export default function App() {
   const [answer, setAnswer] = useState(null);
   const [decision, setDecision] = useState(null);
   const [unc, setUnc] = useState(null);
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
+  const [leftOpen, setLeftOpen] = useState(() => typeof window !== "undefined" && window.innerWidth > 768);
+  const [rightOpen, setRightOpen] = useState(() => typeof window !== "undefined" && window.innerWidth > 768);
   const [toast, setToast] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null);
   const [searchQ, setSearchQ] = useState("");
@@ -404,6 +443,16 @@ export default function App() {
   const bottomRef = useRef();
   const debateAbortRef = useRef(null); // For terminating debate mid-way
   const showToast = (msg, ok = true) => setToast({ msg, ok });
+
+  // ─── Auto-close sidebars on mobile ──────────────────────────────────────────
+  useEffect(() => {
+    if (isMobile) { setLeftOpen(false); setRightOpen(false); }
+  }, [isMobile]);
+
+  // Helper: close sidebars on mobile after user action (e.g., selecting a history item)
+  const closeMobileSidebars = useCallback(() => {
+    if (isMobile) { setLeftOpen(false); setRightOpen(false); }
+  }, [isMobile]);
 
   // ─── Cancel/Terminate Debate ────────────────────────────────────────────────
   const cancelDebate = useCallback(() => {
@@ -674,7 +723,7 @@ export default function App() {
   }, [q, running, liveData, liveEnabled, ragStatus, callAgent, selectedModel, user, imageContext]);
 
   // ─── History management ─────────────────────────────────────────────────────
-  const loadItem = (item) => { setActive(item); setAnswer(item.answer); setDecision(item.decision); setUnc(item.uncertainty); setTrace(item.trace || []); setQ(item.question); setRagSources(item.ragSources || []); setRightOpen(true); setTimeout(() => mainRef.current?.scrollTo({ top: 0, behavior: "smooth" }), 100); };
+  const loadItem = (item) => { setActive(item); setAnswer(item.answer); setDecision(item.decision); setUnc(item.uncertainty); setTrace(item.trace || []); setQ(item.question); setRagSources(item.ragSources || []); if (!isMobile) setRightOpen(true); closeMobileSidebars(); setTimeout(() => mainRef.current?.scrollTo({ top: 0, behavior: "smooth" }), 100); };
   const deleteItem = (id) => {
     setHistory(prev => prev.filter(i => i.id !== id));
     if (active?.id === id) { setActive(null); setAnswer(null); setDecision(null); setUnc(null); setTrace([]); }
@@ -706,51 +755,54 @@ export default function App() {
       <CursorGlow />
 
       {/* ═══ Header ═══════════════════════════════════════════════════════════ */}
-      <div style={{ padding: "11px 18px", borderBottom: "1px solid #e5e7eb", display: "flex", alignItems: "center", gap: 12, background: "#fafbfc", position: "sticky", top: 0, zIndex: 200 }}>
-        <TBtn active={leftOpen} onClick={() => setLeftOpen(v => !v)} label={leftOpen ? "◂" : "▸"} title="Toggle history" />
+      <div style={{ padding: isMobile ? "8px 10px" : "11px 18px", borderBottom: "1px solid #e5e7eb", display: "flex", alignItems: "center", gap: isMobile ? 6 : 12, background: "#fafbfc", position: "sticky", top: 0, zIndex: 200, flexWrap: isMobile ? "wrap" : "nowrap" }}>
+        <TBtn active={leftOpen} onClick={() => setLeftOpen(v => !v)} label={leftOpen ? "◂" : "☰"} title="Toggle history" />
         
-        <div style={{ fontSize: "0.85rem", fontWeight: 700, fontFamily: "'Syne', sans-serif", color: "#7C6FE0", marginLeft: 4 }}>
+        {!isMobile && <div style={{ fontSize: "0.85rem", fontWeight: 700, fontFamily: "'Syne', sans-serif", color: "#7C6FE0", marginLeft: 4 }}>
           Hello, {user?.name}
-        </div>
+        </div>}
 
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginLeft: 16 }}>
-          <div style={{ display: "flex", gap: 3 }}>{["Α", "V", "T"].map((l, i) => { const c = [AGENTS.ALPHA.color, AGENTS.VICTOR.color, AGENTS.TANGO.color][i]; return <div key={l} style={{ width: 22, height: 22, borderRadius: 6, background: `${c}22`, border: `1px solid ${c}55`, color: c, fontSize: "0.7rem", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Inter', sans-serif", boxShadow: `0 0 8px ${c}44` }}>{l}</div>; })}</div>
-          <span style={{ fontFamily: "'Syne',sans-serif", fontSize: "0.98rem", fontWeight: 900, color: "#1f2937", letterSpacing: "0.04em" }}>DEBATE CASCADE</span>
-          <span style={{ fontSize: "0.65rem", color: "#4b5563", letterSpacing: "0.2em", fontFamily: "'Inter', sans-serif" }}>Alpha · Victor · Tango</span>
+        <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 6 : 10, marginLeft: isMobile ? 0 : 16 }}>
+          {!isMobile && <div style={{ display: "flex", gap: 3 }}>{["Α", "V", "T"].map((l, i) => { const c = [AGENTS.ALPHA.color, AGENTS.VICTOR.color, AGENTS.TANGO.color][i]; return <div key={l} style={{ width: 22, height: 22, borderRadius: 6, background: `${c}22`, border: `1px solid ${c}55`, color: c, fontSize: "0.7rem", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Inter', sans-serif", boxShadow: `0 0 8px ${c}44` }}>{l}</div>; })}</div>}
+          <span style={{ fontFamily: "'Syne',sans-serif", fontSize: isMobile ? "0.8rem" : "0.98rem", fontWeight: 900, color: "#1f2937", letterSpacing: "0.04em" }}>DEBATE CASCADE</span>
+          {!isMobile && <span style={{ fontSize: "0.65rem", color: "#4b5563", letterSpacing: "0.2em", fontFamily: "'Inter', sans-serif" }}>Alpha · Victor · Tango</span>}
         </div>
         <div style={{ flex: 1 }} />
 
         {/* New Chat Button */}
-        <button data-h onClick={handleNewChat} style={{ background: "#7C6FE01a", border: "1px solid #7C6FE044", color: "#7C6FE0", borderRadius: 8, padding: "0 12px", height: 34, fontSize: "0.7rem", fontFamily: "'Inter', sans-serif", fontWeight: 700, transition: "all 0.2s" }}>
-          + NEW CHAT
+        <button data-h onClick={handleNewChat} style={{ background: "#7C6FE01a", border: "1px solid #7C6FE044", color: "#7C6FE0", borderRadius: 8, padding: isMobile ? "0 8px" : "0 12px", height: isMobile ? 30 : 34, fontSize: isMobile ? "0.6rem" : "0.7rem", fontFamily: "'Inter', sans-serif", fontWeight: 700, transition: "all 0.2s" }}>
+          {isMobile ? "+" : "+ NEW CHAT"}
         </button>
 
         {/* Live data toggle */}
-        <button data-h onClick={() => setLiveEnabled(v => !v)} title="Toggle live data" style={{ background: liveEnabled ? "#E8E0F5" : "#fafbfc", border: `1px solid ${liveEnabled ? "#7C6FE044" : "#d1d5db"}`, color: liveEnabled ? "#7C6FE0" : "#6b7280", borderRadius: 8, padding: "0 10px", height: 34, fontSize: "0.65rem", fontFamily: "'Inter', sans-serif", fontWeight: 700, letterSpacing: "0.08em", transition: "all 0.2s", display: "flex", alignItems: "center", gap: 6 }}>
+        {!isMobile && <button data-h onClick={() => setLiveEnabled(v => !v)} title="Toggle live data" style={{ background: liveEnabled ? "#E8E0F5" : "#fafbfc", border: `1px solid ${liveEnabled ? "#7C6FE044" : "#d1d5db"}`, color: liveEnabled ? "#7C6FE0" : "#6b7280", borderRadius: 8, padding: "0 10px", height: 34, fontSize: "0.65rem", fontFamily: "'Inter', sans-serif", fontWeight: 700, letterSpacing: "0.08em", transition: "all 0.2s", display: "flex", alignItems: "center", gap: 6 }}>
           <div style={{ width: 6, height: 6, borderRadius: "50%", background: liveEnabled ? "#7C6FE0" : "#9ca3af", boxShadow: liveEnabled ? "0 0 8px #7C6FE0" : "none", animation: liveEnabled ? "livePulse 1.5s ease infinite" : "none" }} />LIVE
-        </button>
+        </button>}
 
         {/* Stats & Account */}
-        <button data-h onClick={() => setShowStats(true)} title="Account Stats" style={{ background: "#fafbfc", border: "1px solid #d1d5db", color: "#4b5563", borderRadius: 8, padding: "0 10px", height: 34, fontSize: "0.75rem", transition: "all 0.2s" }}>🧑</button>
+        <button data-h onClick={() => setShowStats(true)} title="Account Stats" style={{ background: "#fafbfc", border: "1px solid #d1d5db", color: "#4b5563", borderRadius: 8, padding: "0 10px", height: isMobile ? 30 : 34, fontSize: "0.75rem", transition: "all 0.2s" }}>🧑</button>
 
-        {/* API Keys */}
-        <button data-h onClick={() => setShowApiKeys(true)} title="API Keys" style={{ background: "#fafbfc", border: "1px solid #d1d5db", color: "#4b5563", borderRadius: 8, padding: "0 10px", height: 34, fontSize: "0.65rem", fontFamily: "'Inter', sans-serif", fontWeight: 700, letterSpacing: "0.05em", transition: "all 0.2s" }}>API</button>
+        {/* API Keys — hidden on mobile */}
+        {!isMobile && <button data-h onClick={() => setShowApiKeys(true)} title="API Keys" style={{ background: "#fafbfc", border: "1px solid #d1d5db", color: "#4b5563", borderRadius: 8, padding: "0 10px", height: 34, fontSize: "0.65rem", fontFamily: "'Inter', sans-serif", fontWeight: 700, letterSpacing: "0.05em", transition: "all 0.2s" }}>API</button>}
 
-        {/* Auto scroll */}
-        <button data-h onClick={() => setAutoScroll(v => !v)} style={{ background: autoScroll ? "#E8E0F5" : "#fafbfc", border: `1px solid ${autoScroll ? "#7C6FE044" : "#d1d5db"}`, color: autoScroll ? "#7C6FE0" : "#6b7280", borderRadius: 8, padding: "0 10px", height: 34, fontSize: "0.65rem", fontFamily: "'Inter', sans-serif", fontWeight: 700, letterSpacing: "0.08em", transition: "all 0.2s" }}>↓ AUTO</button>
+        {/* Auto scroll — hidden on mobile */}
+        {!isMobile && <button data-h onClick={() => setAutoScroll(v => !v)} style={{ background: autoScroll ? "#E8E0F5" : "#fafbfc", border: `1px solid ${autoScroll ? "#7C6FE044" : "#d1d5db"}`, color: autoScroll ? "#7C6FE0" : "#6b7280", borderRadius: 8, padding: "0 10px", height: 34, fontSize: "0.65rem", fontFamily: "'Inter', sans-serif", fontWeight: 700, letterSpacing: "0.08em", transition: "all 0.2s" }}>↓ AUTO</button>}
 
         {/* Agent pills */}
-        <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
-          {Object.values(AGENTS).map(ag => { const done = trace.find(t => t.agent === ag.id), cur = runningAgent === ag.id; return <div key={ag.id} title={ag.callsign} style={{ width: 28, height: 28, borderRadius: "50%", background: cur ? ag.color : done ? `${ag.color}20` : "#fafbfc", border: `1px solid ${cur ? ag.color : done ? ag.color + "66" : "#d1d5db"}`, color: cur ? "#fff" : done ? ag.color : "#9ca3af", fontSize: "0.65rem", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.35s cubic-bezier(0.4,0,0.2,1)", boxShadow: cur ? `0 0 18px ${ag.color}` : done ? `0 0 8px ${ag.color}44` : "none", fontFamily: "'Inter', sans-serif", animation: cur ? "glow 0.9s ease infinite" : "none" }}>{cur ? <div style={{ width: 10, height: 10, border: "2px solid #fff3", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} /> : ag.avatar}</div>; })}
+        <div style={{ display: "flex", gap: isMobile ? 3 : 5, alignItems: "center" }}>
+          {Object.values(AGENTS).map(ag => { const done = trace.find(t => t.agent === ag.id), cur = runningAgent === ag.id; return <div key={ag.id} title={ag.callsign} style={{ width: isMobile ? 22 : 28, height: isMobile ? 22 : 28, borderRadius: "50%", background: cur ? ag.color : done ? `${ag.color}20` : "#fafbfc", border: `1px solid ${cur ? ag.color : done ? ag.color + "66" : "#d1d5db"}`, color: cur ? "#fff" : done ? ag.color : "#9ca3af", fontSize: isMobile ? "0.55rem" : "0.65rem", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.35s cubic-bezier(0.4,0,0.2,1)", boxShadow: cur ? `0 0 18px ${ag.color}` : done ? `0 0 8px ${ag.color}44` : "none", fontFamily: "'Inter', sans-serif", animation: cur ? "glow 0.9s ease infinite" : "none" }}>{cur ? <div style={{ width: isMobile ? 7 : 10, height: isMobile ? 7 : 10, border: "2px solid #fff3", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} /> : ag.avatar}</div>; })}
         </div>
         {(trace.length > 0 || running) && <TBtn active={rightOpen} onClick={() => setRightOpen(v => !v)} label={rightOpen ? "▸" : "◂"} title="Toggle agent status" />}
       </div>
 
       {/* ═══ Body ═════════════════════════════════════════════════════════════ */}
-      <div style={{ flex: 1, display: "flex", overflow: "hidden", height: "calc(100vh - 57px)" }}>
+      <div style={{ flex: 1, display: "flex", overflow: "hidden", height: isMobile ? "calc(100vh - 48px)" : "calc(100vh - 57px)", position: "relative" }}>
+
+        {/* ─── Mobile sidebar overlay backdrop ─── */}
+        {isMobile && (leftOpen || rightOpen) && <div className="mobile-sidebar-overlay" onClick={() => { setLeftOpen(false); setRightOpen(false); }} />}
 
         {/* ─── Left Sidebar ──────────────────────────────────────────────────── */}
-        <Sidebar open={leftOpen} width={258} side="left">
+        <Sidebar open={leftOpen} width={258} side="left" isMobile={isMobile} onClose={() => setLeftOpen(false)}>
           <div style={{ padding: "14px 12px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}><span style={{ fontSize: "0.65rem", color: "#4b5563", letterSpacing: "0.2em", fontFamily: "'Inter', sans-serif" }}>DEBATE HISTORY</span>{history.length > 0 && <button data-h onClick={() => setConfirmDel("__ALL__")} style={{ background: "none", border: "1px solid #e5737322", color: "#e5737377", borderRadius: 5, padding: "2px 7px", fontSize: "0.65rem", fontFamily: "'Inter', sans-serif", transition: "all 0.2s" }} onMouseEnter={e => e.currentTarget.style.color = "#e57373"} onMouseLeave={e => e.currentTarget.style.color = "#e5737377"}>CLEAR ALL</button>}</div>
             {history.length > 0 && <div style={{ position: "relative", marginBottom: 12 }}><input type="text" placeholder="Search…" value={searchQ} onChange={e => setSearchQ(e.target.value)} style={{ width: "100%", background: "#fafbfc", border: "1px solid #d1d5db", borderRadius: 8, padding: "6px 10px 6px 28px", fontSize: "0.63rem", color: "#374151", fontFamily: "'Inter', sans-serif", outline: "none", transition: "border 0.2s" }} onFocus={e => e.currentTarget.style.borderColor = "#7C6FE044"} onBlur={e => e.currentTarget.style.borderColor = "#d1d5db"} /><span style={{ position: "absolute", left: 9, top: "50%", transform: "translateY(-50%)", color: "#4b5563", fontSize: "0.65rem" }}>⌕</span>{searchQ && <button data-h onClick={() => setSearchQ("")} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", color: "#374151", fontSize: 10 }}>✕</button>}</div>}
@@ -761,10 +813,10 @@ export default function App() {
         </Sidebar>
 
         {/* ─── Main Content ──────────────────────────────────────────────────── */}
-        <div ref={mainRef} style={{ flex: 1, overflow: "hidden auto", padding: "24px 30px", scrollBehavior: "smooth" }}>
+        <div ref={mainRef} style={{ flex: 1, overflow: "hidden auto", padding: isMobile ? "12px 10px" : isTablet ? "18px 20px" : "24px 30px", scrollBehavior: "smooth" }}>
 
           {/* Input Card */}
-          <div style={{ background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: 16, padding: 20, marginBottom: 24, boxShadow: running ? "0 0 60px #7C6FE00e,inset 0 0 40px #7C6FE006" : "none", transition: "box-shadow 0.7s ease" }}>
+          <div style={{ background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: isMobile ? 12 : 16, padding: isMobile ? 12 : 20, marginBottom: isMobile ? 14 : 24, boxShadow: running ? "0 0 60px #7C6FE00e,inset 0 0 40px #7C6FE006" : "none", transition: "box-shadow 0.7s ease" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span style={{ fontSize: "0.65rem", color: "#4b5563", letterSpacing: "0.2em", fontFamily: "'Inter', sans-serif" }}>QUESTION INPUT</span>
@@ -777,8 +829,8 @@ export default function App() {
             </div>
 
             <div style={{ position: "relative", width: "100%", minHeight: 88 }}>
-              {!q && !running && <AnimatedPlaceholder user={user} />}
-              <textarea value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) runDebate(); }} disabled={running} style={{ width: "100%", height: "100%", minHeight: 88, background: "transparent", border: "none", color: "#1f2937", fontSize: "0.9rem", resize: "vertical", lineHeight: 1.7, fontFamily: "'Inter', sans-serif", opacity: running ? 0.45 : 1, transition: "opacity 0.3s", outline: "none", position: "relative", zIndex: 2 }} />
+              {!q && !running && <AnimatedPlaceholder user={user} isMobile={isMobile} />}
+              <textarea value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) runDebate(); }} disabled={running} style={{ width: "100%", height: "100%", minHeight: isMobile ? 60 : 88, background: "transparent", border: "none", color: "#1f2937", fontSize: isMobile ? "0.82rem" : "0.9rem", resize: "vertical", lineHeight: 1.7, fontFamily: "'Inter', sans-serif", opacity: running ? 0.45 : 1, transition: "opacity 0.3s", outline: "none", position: "relative", zIndex: 2 }} />
             </div>
 
             {/* Live data badge */}
@@ -787,12 +839,12 @@ export default function App() {
             )}
 
             {/* Model Selector + File Upload + Actions row */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 14, flexWrap: "wrap", gap: 8 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: isMobile ? "stretch" : "center", marginTop: isMobile ? 10 : 14, flexWrap: "wrap", gap: isMobile ? 6 : 8, flexDirection: isMobile ? "column" : "row" }}>
+              <div style={{ display: "flex", gap: isMobile ? 6 : 8, alignItems: "center", flexWrap: "wrap" }}>
                 <ModelSelector selectedModel={selectedModel} onModelChange={setSelectedModel} />
                 <FileUpload ragStatus={ragStatus} onStatusChange={refreshRagStatus} showToast={showToast} />
-                <ImageUpload onImageContext={setImageContext} imageContext={imageContext} showToast={showToast} />
-                <span style={{ fontSize: "0.65rem", color: "#4b5563", fontFamily: "'Inter', sans-serif" }}>⌘+Enter</span>
+                {!isMobile && <ImageUpload onImageContext={setImageContext} imageContext={imageContext} showToast={showToast} />}
+                {!isMobile && <span style={{ fontSize: "0.65rem", color: "#4b5563", fontFamily: "'Inter', sans-serif" }}>⌘+Enter</span>}
                 {voiceSupported && <button data-h onClick={listening ? stopVoice : startVoice} disabled={running} style={{ background: listening ? "#f3e5f5" : "#fafbfc", border: `1px solid ${listening ? "#ce93d8" : "#d1d5db"}`, color: listening ? "#9c27b0" : "#374151", borderRadius: 8, padding: "6px 12px", fontSize: "0.7rem", fontFamily: "'Inter', sans-serif", fontWeight: 700, display: "flex", alignItems: "center", gap: 6, transition: "all 0.25s", boxShadow: listening ? "0 0 16px #ce93d844" : "none", animation: listening ? "voicePulse 1s ease infinite" : "none" }}><span style={{ fontSize: "0.8rem" }}>{listening ? "⏹" : "🎙"}</span>{listening ? "STOP" : "VOICE"}</button>}
                 {active && !running && <button data-h onClick={() => runDebate(active.question)} style={{ background: "#fafbfc", border: "1px solid #d1d5db", color: "#374151", borderRadius: 8, padding: "6px 12px", fontSize: "0.7rem", fontFamily: "'Inter', sans-serif", display: "flex", alignItems: "center", gap: 6, transition: "all 0.2s" }} onMouseEnter={e => { e.currentTarget.style.borderColor = "#7C6FE044"; e.currentTarget.style.color = "#7C6FE0"; }} onMouseLeave={e => { e.currentTarget.style.borderColor = "#d1d5db"; e.currentTarget.style.color = "#374151"; }}>↺ RE-RUN</button>}
                 {active && answer && <button data-h onClick={() => exportDebate(active, AGENTS)} style={{ background: "#fafbfc", border: "1px solid #d1d5db", color: "#374151", borderRadius: 8, padding: "6px 12px", fontSize: "0.7rem", fontFamily: "'Inter', sans-serif", display: "flex", alignItems: "center", gap: 6, transition: "all 0.2s" }} onMouseEnter={e => { e.currentTarget.style.borderColor = "#4ECAA044"; e.currentTarget.style.color = "#4ECAA0"; }} onMouseLeave={e => { e.currentTarget.style.borderColor = "#d1d5db"; e.currentTarget.style.color = "#374151"; }}>↧ EXPORT</button>}
@@ -803,9 +855,9 @@ export default function App() {
                     ⏹ TERMINATE
                   </button>
                 )}
-                <button data-h onClick={() => runDebate()} disabled={running || !q.trim()} style={{ background: running ? "#e5e7eb" : "linear-gradient(135deg,#6B61CC,#7C6FE0,#9B8FE8)", color: running ? "#9ca3af" : "#ffffff", border: "none", borderRadius: 12, padding: "10px 24px", fontSize: "0.72rem", fontWeight: 700, fontFamily: "'Inter', sans-serif", letterSpacing: "0.07em", opacity: !q.trim() && !running ? 0.3 : 1, transition: "all 0.3s cubic-bezier(0.4,0,0.2,1)", boxShadow: running || !q.trim() ? "none" : "0 4px 24px #7C6FE055,0 1px 0 #ffffff22 inset", display: "flex", alignItems: "center", gap: 9 }} onMouseEnter={e => { if (!running && q.trim()) e.currentTarget.style.boxShadow = "0 6px 32px #7C6FE088,0 1px 0 #ffffff22 inset"; }} onMouseLeave={e => { if (!running && q.trim()) e.currentTarget.style.boxShadow = "0 4px 24px #7C6FE055,0 1px 0 #ffffff22 inset"; }}>
+                <button data-h onClick={() => runDebate()} disabled={running || !q.trim()} style={{ background: running ? "#e5e7eb" : "linear-gradient(135deg,#6B61CC,#7C6FE0,#9B8FE8)", color: running ? "#9ca3af" : "#ffffff", border: "none", borderRadius: 12, padding: isMobile ? "8px 14px" : "10px 24px", fontSize: isMobile ? "0.65rem" : "0.72rem", fontWeight: 700, fontFamily: "'Inter', sans-serif", letterSpacing: "0.07em", opacity: !q.trim() && !running ? 0.3 : 1, transition: "all 0.3s cubic-bezier(0.4,0,0.2,1)", boxShadow: running || !q.trim() ? "none" : "0 4px 24px #7C6FE055,0 1px 0 #ffffff22 inset", display: "flex", alignItems: "center", gap: 9, flex: isMobile ? 1 : "none", justifyContent: "center" }} onMouseEnter={e => { if (!running && q.trim()) e.currentTarget.style.boxShadow = "0 6px 32px #7C6FE088,0 1px 0 #ffffff22 inset"; }} onMouseLeave={e => { if (!running && q.trim()) e.currentTarget.style.boxShadow = "0 4px 24px #7C6FE055,0 1px 0 #ffffff22 inset"; }}>
                   {running && <div style={{ width: 12, height: 12, border: "2px solid #ffffff22", borderTopColor: "#ffffff", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />}
-                  {running ? "DEBATING…" : "INITIATE DEBATE"}
+                  {running ? "DEBATING…" : isMobile ? "DEBATE" : "INITIATE DEBATE"}
                 </button>
               </div>
             </div>
@@ -865,13 +917,13 @@ export default function App() {
 
           {/* Empty state */}
           {!answer && !running && (
-            <div style={{ textAlign: "center", padding: "44px 20px", animation: "fadeUp 0.7s ease" }}>
-              <div style={{ display: "flex", gap: 8, justifyContent: "center", marginBottom: 20 }}>{Object.values(AGENTS).map(ag => <div key={ag.id} style={{ width: 52, height: 52, borderRadius: 15, background: ag.pastel, border: `2px solid ${ag.color}33`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.4rem", color: `${ag.color}88`, fontWeight: 900, fontFamily: "'Inter', sans-serif" }}>{ag.avatar}</div>)}</div>
-              <div style={{ fontSize: "0.88rem", color: "#1f2937", fontFamily: "'Syne',sans-serif", fontWeight: 800, marginBottom: 6 }}>No more hallucinated answers</div>
-              <div style={{ fontSize: "0.62rem", color: "#4b5563", lineHeight: 2, fontFamily: "'Inter', sans-serif", marginBottom: 10 }}>Agent-Alpha forms a hypothesis · Agent-Victor challenges it · Agent-Tango synthesizes the truth</div>
+            <div style={{ textAlign: "center", padding: isMobile ? "20px 10px" : "44px 20px", animation: "fadeUp 0.7s ease" }}>
+              <div style={{ display: "flex", gap: 8, justifyContent: "center", marginBottom: isMobile ? 12 : 20 }}>{Object.values(AGENTS).map(ag => <div key={ag.id} style={{ width: isMobile ? 40 : 52, height: isMobile ? 40 : 52, borderRadius: isMobile ? 12 : 15, background: ag.pastel, border: `2px solid ${ag.color}33`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: isMobile ? "1rem" : "1.4rem", color: `${ag.color}88`, fontWeight: 900, fontFamily: "'Inter', sans-serif" }}>{ag.avatar}</div>)}</div>
+              <div style={{ fontSize: isMobile ? "0.78rem" : "0.88rem", color: "#1f2937", fontFamily: "'Syne',sans-serif", fontWeight: 800, marginBottom: 6 }}>No more hallucinated answers</div>
+              <div style={{ fontSize: "0.62rem", color: "#4b5563", lineHeight: 2, fontFamily: "'Inter', sans-serif", marginBottom: 10 }}>{isMobile ? "Alpha · Victor · Tango" : "Agent-Alpha forms a hypothesis · Agent-Victor challenges it · Agent-Tango synthesizes the truth"}</div>
 
               {/* Live data sources grid */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, maxWidth: 520, margin: "0 auto 22px", padding: "14px", background: "#ffffff", borderRadius: 14, border: "1px solid #e5e7eb" }}>
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,1fr)" : "repeat(3,1fr)", gap: isMobile ? 6 : 8, maxWidth: 520, margin: "0 auto 22px", padding: isMobile ? "10px" : "14px", background: "#ffffff", borderRadius: 14, border: "1px solid #e5e7eb" }}>
                 <div style={{ fontSize: "0.65rem", color: "#4b5563", fontFamily: "'Inter', sans-serif", letterSpacing: "0.15em", gridColumn: "1/-1", marginBottom: 6, textAlign: "left" }}>LIVE DATA SOURCES (auto-detected)</div>
                 {[{ icon: "₿", label: "Crypto", sub: "Binance", color: "#f59e0b", key: false }, { icon: "📈", label: "Stocks", sub: "Finnhub", color: "#10b981", key: true }, { icon: "🌤", label: "Weather", sub: "Open-Meteo", color: "#38bdf8", key: false }, { icon: "📰", label: "News", sub: "GNews", color: "#e879f9", key: true }, { icon: "🔭", label: "Science", sub: "NASA", color: "#6366f1", key: false }, { icon: "📖", label: "General", sub: "Wikipedia", color: "#a78bfa", key: false }].map(s => (
                   <div key={s.label} style={{ padding: "8px 10px", background: "#fafbfc", borderRadius: 10, border: `1px solid ${s.color}22`, textAlign: "left" }}>
@@ -891,7 +943,7 @@ export default function App() {
 
         {/* ─── Right Sidebar ─────────────────────────────────────────────────── */}
         {(trace.length > 0 || running) && (
-          <Sidebar open={rightOpen} width={290} side="right">
+          <Sidebar open={rightOpen} width={290} side="right" isMobile={isMobile} onClose={() => setRightOpen(false)}>
             <div style={{ padding: "16px 12px" }}>
               <div style={{ fontSize: "0.65rem", color: "#4b5563", letterSpacing: "0.2em", marginBottom: 16, paddingLeft: 4, fontFamily: "'Inter', sans-serif" }}>AGENT STATUS</div>
               <div style={{ display: "flex", flexDirection: "column", marginBottom: 18 }}>
