@@ -188,7 +188,7 @@ app.post("/api/vision", async (req, res) => {
   const userPrompt = prompt || "Describe this image in detail. What is happening? What objects, people, text, or data are visible? Provide a comprehensive description.";
 
   // Use the currently available Groq vision model
-  const VISION_MODELS = ["meta-llama/llama-4-scout-17b-16e-instruct"];
+  const VISION_MODELS = [process.env.GROQ_VISION_MODEL, "qwen/qwen3.8-27b"].filter(Boolean);
 
   for (const model of VISION_MODELS) {
     try {
@@ -200,7 +200,7 @@ app.post("/api/vision", async (req, res) => {
         },
         body: JSON.stringify({
           model,
-          max_tokens: 1500,
+          max_tokens: 4000, // reasoning models spend hidden thinking tokens from this budget
           messages: [
             {
               role: "user",
