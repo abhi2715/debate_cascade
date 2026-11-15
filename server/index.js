@@ -253,6 +253,18 @@ app.get("/api/keys", (req, res) => {
 });
 
 // Groq — LLM backbone for all debate agents
+// Groq retires models over time; if the requested one is gone, fall back to a current one
+const GROQ_FALLBACK_MODELS = [
+  process.env.GROQ_MODEL,
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
+  "qwen/qwen3.8-27b",
+].filter(Boolean);
+
+const modelGone = (status, body) =>
+  (status === 404 || status === 400) &&
+  /model_not_found|model_decommissioned|does not exist|decommissioned/i.test(JSON.stringify(body || {}));
+
 app.post("/api/chat", async (req, res) => {
   const key = process.env.GROQ_API_KEY;
   if (!key)
@@ -260,24 +272,31 @@ app.post("/api/chat", async (req, res) => {
   // Reasoning models (gpt-oss, qwen3) spend hidden "thinking" tokens out of
   // max_tokens. With a small budget they can use it all up and return empty
   // content, so give them headroom and keep gpt-oss thinking short.
-  const body = { ...req.body };
-  if (/gpt-oss|qwen3/.test(body.model || "")) {
-    body.max_tokens = Math.max(body.max_tokens || 0, 8000);
-    if (/gpt-oss/.test(body.model) && !body.reasoning_effort) body.reasoning_effort = "low";
-  }
+  const buildBody = (model) => {
+    const body = { ...req.body, model };
+    if (/gpt-oss|qwen3/.test(model)) {
+      body.max_tokens = Math.max(body.max_tokens || 0, 8000);
+      if (/gpt-oss/.test(model) && !body.reasoning_effort) body.reasoning_effort = "low";
+    }
+    return body;
+  };
+  const callGroq = async (model) => {
+    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify(buildBody(model)),
+    });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  };
   try {
-    const r = await fetch(
-      "https://api.groq.com/openai/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${key}`,
-        },
-        body: JSON.stringify(body),
-      }
-    );
-    res.status(r.status).json(await r.json());
+    const candidates = [...new Set([req.body?.model, ...GROQ_FALLBACK_MODELS].filter(Boolean))];
+    let last = null;
+    for (const model of candidates) {
+      last = await callGroq(model);
+      if (!modelGone(last.status, last.data)) break;
+      console.warn(`Groq model unavailable: ${model}, trying next`);
+    }
+    res.status(last.status).json(last.data);
   } catch (e) {
     res.status(502).json({ error: e.message });
   }
