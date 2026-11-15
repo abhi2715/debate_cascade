@@ -434,7 +434,7 @@ export default function App() {
   };
 
   // ─── NEW state ──────────────────────────────────────────────────────────────
-  const [selectedModel, setSelectedModel] = useState({ provider: "groq", model: "llama-3.3-70b-versatile" });
+  const [selectedModel, setSelectedModel] = useState({ provider: "groq", model: "openai/gpt-oss-120b" });
   const [ragStatus, setRagStatus] = useState({ indexed: false, chunks: 0 });
   const [ragSources, setRagSources] = useState([]);
   const [imageContext, setImageContext] = useState(null);
@@ -498,7 +498,7 @@ export default function App() {
 
   // ─── Stable Groq fallback call (never fails silently) ────────────────────────
   const callGroqStable = useCallback(async (prompt) => {
-    const FALLBACK_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it"];
+    const FALLBACK_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
     for (const fallbackModel of FALLBACK_MODELS) {
       try {
         const controller = new AbortController();
@@ -564,7 +564,7 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: model || "llama-3.3-70b-versatile",
+          model: model || "openai/gpt-oss-120b",
           max_tokens: 2000,
           temperature: 0.7,
           messages: [{ role: "user", content: prompt }],

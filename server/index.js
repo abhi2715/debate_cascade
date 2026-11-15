@@ -253,23 +253,39 @@ app.get("/api/keys", (req, res) => {
 });
 
 // Groq — LLM backbone for all debate agents
+// Groq retires models over time; if the requested one is gone, fall back to a current one
+const GROQ_FALLBACK_MODELS = [
+  process.env.GROQ_MODEL,
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
+  "qwen/qwen3.8-27b",
+].filter(Boolean);
+
+const modelGone = (status, body) =>
+  (status === 404 || status === 400) &&
+  /model_not_found|model_decommissioned|does not exist|decommissioned/i.test(JSON.stringify(body || {}));
+
 app.post("/api/chat", async (req, res) => {
   const key = process.env.GROQ_API_KEY;
   if (!key)
     return res.status(500).json({ error: "GROQ_API_KEY not set in .env" });
+  const callGroq = async (model) => {
+    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ ...req.body, model }),
+    });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  };
   try {
-    const r = await fetch(
-      "https://api.groq.com/openai/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${key}`,
-        },
-        body: JSON.stringify(req.body),
-      }
-    );
-    res.status(r.status).json(await r.json());
+    const candidates = [...new Set([req.body?.model, ...GROQ_FALLBACK_MODELS].filter(Boolean))];
+    let last = null;
+    for (const model of candidates) {
+      last = await callGroq(model);
+      if (!modelGone(last.status, last.data)) break;
+      console.warn(`Groq model unavailable: ${model}, trying next`);
+    }
+    res.status(last.status).json(last.data);
   } catch (e) {
     res.status(502).json({ error: e.message });
   }
@@ -485,7 +501,7 @@ app.post("/api/orchestrate", (req, res) => {
   const recommended = routeToModel(
     null,
     complexity,
-    availableModels || [{ id: "llama-3.3-70b-versatile", provider: "groq" }]
+    availableModels || [{ id: "openai/gpt-oss-120b", provider: "groq" }]
   );
 
   res.json({ complexity, recommended });
