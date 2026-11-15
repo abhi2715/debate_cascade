@@ -20,7 +20,7 @@ export default function ModelSelector({ selectedModel, onModelChange }) {
       } catch (e) {
         console.error("Failed to load models:", e);
         setModels([
-          { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B", provider: "groq" },
+          { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B", provider: "groq" },
         ]);
       } finally {
         setLoading(false);
@@ -52,8 +52,8 @@ export default function ModelSelector({ selectedModel, onModelChange }) {
   };
 
   const current = models.find((m) => m.id === selectedModel?.model) || {
-    id: selectedModel?.model || "llama-3.3-70b-versatile",
-    label: selectedModel?.model || "llama-3.3-70b-versatile",
+    id: selectedModel?.model || "openai/gpt-oss-120b",
+    label: selectedModel?.model || "openai/gpt-oss-120b",
     provider: selectedModel?.provider || "groq",
   };
 

@@ -257,6 +257,14 @@ app.post("/api/chat", async (req, res) => {
   const key = process.env.GROQ_API_KEY;
   if (!key)
     return res.status(500).json({ error: "GROQ_API_KEY not set in .env" });
+  // Reasoning models (gpt-oss, qwen3) spend hidden "thinking" tokens out of
+  // max_tokens. With a small budget they can use it all up and return empty
+  // content, so give them headroom and keep gpt-oss thinking short.
+  const body = { ...req.body };
+  if (/gpt-oss|qwen3/.test(body.model || "")) {
+    body.max_tokens = Math.max(body.max_tokens || 0, 8000);
+    if (/gpt-oss/.test(body.model) && !body.reasoning_effort) body.reasoning_effort = "low";
+  }
   try {
     const r = await fetch(
       "https://api.groq.com/openai/v1/chat/completions",
@@ -266,7 +274,7 @@ app.post("/api/chat", async (req, res) => {
           "Content-Type": "application/json",
           Authorization: `Bearer ${key}`,
         },
-        body: JSON.stringify(req.body),
+        body: JSON.stringify(body),
       }
     );
     res.status(r.status).json(await r.json());
@@ -364,7 +372,10 @@ app.get("/api/models", async (req, res) => {
               !m.id.includes("tool") &&
               !m.id.includes("tts") &&
               !m.id.includes("vision") &&
-              !m.id.includes("moderation")
+              !m.id.includes("moderation") &&
+              !m.id.includes("orpheus") &&
+              !m.id.includes("safeguard") &&
+              !m.id.includes("allam")
           )
           .map((m) => ({
             id: m.id,
@@ -485,7 +496,7 @@ app.post("/api/orchestrate", (req, res) => {
   const recommended = routeToModel(
     null,
     complexity,
-    availableModels || [{ id: "llama-3.3-70b-versatile", provider: "groq" }]
+    availableModels || [{ id: "openai/gpt-oss-120b", provider: "groq" }]
   );
 
   res.json({ complexity, recommended });

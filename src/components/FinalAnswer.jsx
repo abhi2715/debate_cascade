@@ -3,23 +3,10 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 import { useState } from "react";
 import { AGENTS } from "../lib/agentConfig.js";
+import Markdown from "./Markdown.jsx";
 
 function MD({ text, size = "0.88rem" }) {
-  if (!text) return null;
-  const html = text
-    .replace(/\*\*(.+?)\*\*/g, "<strong style='color:#1a2a1a'>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(
-      /`([^`]+)`/g,
-      '<code style="background:#e8f5e9;padding:2px 7px;border-radius:4px;font-size:0.8em;color:#4ECAA0;font-family:\'Inter\',sans-serif">$1</code>'
-    )
-    .replace(/\n/g, "<br/>");
-  return (
-    <span
-      style={{ fontSize: size, lineHeight: 1.85, fontFamily: "'Inter', sans-serif" }}
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  );
+  return <Markdown text={text} size={size} accent="#2e9e78" />;
 }
 
 function Bar({ v, color, delay = 0 }) {

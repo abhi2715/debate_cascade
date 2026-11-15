@@ -32,8 +32,8 @@ export function routeToModel(questionType, complexity, availableModels) {
     // Find the largest/most capable Groq model
     const preferred = groqModels.find(
       (m) =>
-        m.id.includes("70b") ||
-        m.id.includes("llama-3.3") ||
+        m.id.includes("120b") ||
+        m.id.includes("gpt-oss") ||
         m.id.includes("mixtral")
     );
     return preferred || groqModels[0];
@@ -45,7 +45,7 @@ export function routeToModel(questionType, complexity, availableModels) {
   }
 
   // Default: best available Groq model
-  return groqModels[0] || bytezModels[0] || { id: "llama-3.3-70b-versatile", provider: "groq" };
+  return groqModels[0] || bytezModels[0] || { id: "openai/gpt-oss-120b", provider: "groq" };
 }
 
 // ─── Question Complexity Estimator ────────────────────────────────────────────
@@ -180,14 +180,14 @@ export function getFallbackChain(primaryModel) {
 
   // Groq fallbacks
   if (primaryModel.provider === "groq") {
-    if (!primaryModel.id.includes("llama-3.3-70b")) {
-      chain.push({ id: "llama-3.3-70b-versatile", provider: "groq" });
+    if (!primaryModel.id.includes("gpt-oss-120b")) {
+      chain.push({ id: "openai/gpt-oss-120b", provider: "groq" });
     }
-    if (!primaryModel.id.includes("llama-3.1-8b")) {
-      chain.push({ id: "llama-3.1-8b-instant", provider: "groq" });
+    if (!primaryModel.id.includes("gpt-oss-20b")) {
+      chain.push({ id: "openai/gpt-oss-20b", provider: "groq" });
     }
-    if (!primaryModel.id.includes("gemma2")) {
-      chain.push({ id: "gemma2-9b-it", provider: "groq" });
+    if (!primaryModel.id.includes("qwen3")) {
+      chain.push({ id: "qwen/qwen3.8-27b", provider: "groq" });
     }
   }
 

@@ -8,6 +8,7 @@ import { uid, nowStr, datStr, safeParseAgentJSON, computeUncertainty, computeDec
 
 // ─── Component imports ───────────────────────────────────────────────────────
 import FinalAnswer from "./components/FinalAnswer.jsx";
+import Markdown from "./components/Markdown.jsx";
 import ModelSelector from "./components/ModelSelector.jsx";
 import FileUpload from "./components/FileUpload.jsx";
 import ImageUpload from "./components/ImageUpload.jsx";
@@ -47,13 +48,7 @@ function useIsTouchDevice() {
 
 // ─── Markdown Renderer ───────────────────────────────────────────────────────
 function MD({ text, size = "0.82rem" }) {
-  if (!text) return null;
-  const html = text
-    .replace(/\*\*(.+?)\*\*/g, "<strong style='color:#1a1a2e'>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/`([^`]+)`/g, '<code style="background:#f3f4f6;padding:2px 7px;border-radius:4px;font-size:0.8em;color:#7C6FE0;font-family:\'Inter\',sans-serif">$1</code>')
-    .replace(/\n/g, "<br/>");
-  return <span style={{ fontSize: size, lineHeight: 1.85, fontFamily: "'Inter', sans-serif" }} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <Markdown text={text} size={size} accent="#7C6FE0" />;
 }
 
 // ─── Custom Cursor (hidden on touch devices) ─────────────────────────────────
@@ -337,7 +332,7 @@ function DebateCard({ step, idx }) {
       <div style={{ display: "flex", borderBottom: "1px solid #00000011", paddingLeft: 0, gap: 2, overflowX: "auto", marginBottom: 14 }}>{tabs.map(t => <button data-h key={t.key} onClick={() => setTab(t.key)} style={{ background: "none", border: "none", borderBottom: `2px solid ${tab === t.key ? c : "transparent"}`, color: tab === t.key ? c : "#9ca3af", padding: "8px 12px", fontSize: "0.65rem", fontFamily: "'Inter', sans-serif", fontWeight: 700, letterSpacing: "0.1em", transition: "all 0.18s", whiteSpace: "nowrap" }}>{t.label}</button>)}</div>
 
       {/* Tab Content */}
-      {tab === "answer" && <div><p style={{ color: "#1f2937", lineHeight: 1.9, margin: 0 }}><MD text={step.answer} size="0.88rem" /></p><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 16, paddingTop: 14, borderTop: "1px solid #00000011" }}>{[["CONFIDENCE", step.confidence || 0, c, 0], ["UNCERTAINTY", step.uncertainty || 0, "#e57373", 200]].map(([lbl, val, col, dly]) => <div key={lbl}><div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}><span style={{ fontSize: "0.65rem", color: "#4b5563", fontFamily: "'Inter', sans-serif" }}>{lbl}</span><span style={{ fontSize: "0.65rem", color: col, fontFamily: "'Inter', sans-serif", fontWeight: 700 }}>{(val * 100).toFixed(1)}%</span></div><Bar v={val} color={col} delay={dly} /></div>)}</div></div>}
+      {tab === "answer" && <div><div style={{ color: "#1f2937", lineHeight: 1.9, margin: 0 }}><MD text={step.answer} size="0.88rem" /></div><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 16, paddingTop: 14, borderTop: "1px solid #00000011" }}>{[["CONFIDENCE", step.confidence || 0, c, 0], ["UNCERTAINTY", step.uncertainty || 0, "#e57373", 200]].map(([lbl, val, col, dly]) => <div key={lbl}><div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}><span style={{ fontSize: "0.65rem", color: "#4b5563", fontFamily: "'Inter', sans-serif" }}>{lbl}</span><span style={{ fontSize: "0.65rem", color: col, fontFamily: "'Inter', sans-serif", fontWeight: 700 }}>{(val * 100).toFixed(1)}%</span></div><Bar v={val} color={col} delay={dly} /></div>)}</div></div>}
       {tab === "reasoning" && <div style={{ background: "#ffffff55", border: `1px solid ${c}22`, borderRadius: 10, padding: 16 }}><div style={{ fontSize: "0.65rem", color: c, letterSpacing: "0.15em", marginBottom: 12, fontFamily: "'Inter', sans-serif", opacity: 0.7 }}>CHAIN OF THOUGHT — {ag.callsign}</div><p style={{ color: "#4b5563", lineHeight: 1.9, margin: 0 }}><MD text={step.reasoning} size="0.78rem" /></p></div>}
       {tab === "prompt" && <div><div style={{ fontSize: "0.65rem", color: "#4b5563", letterSpacing: "0.15em", marginBottom: 12, fontFamily: "'Inter', sans-serif" }}>EXACT PROMPT DELIVERED TO {ag.callsign.toUpperCase()}</div><pre style={{ background: "#ffffff55", border: `1px solid ${c}18`, borderRadius: 10, padding: 16, fontSize: "0.65rem", color: "#374151", lineHeight: 1.8, whiteSpace: "pre-wrap", fontFamily: "'IBM Plex Mono', monospace", margin: 0, wordBreak: "break-word", maxHeight: 360, overflowY: "auto" }}>{step.prompt}</pre></div>}
       {tab === "claims" && step.key_claims?.length > 0 && <div><div style={{ fontSize: "0.65rem", color: c, letterSpacing: "0.15em", marginBottom: 12, fontFamily: "'Inter', sans-serif", opacity: 0.7 }}>KEY CLAIMS — {ag.callsign}</div>{step.key_claims.map((cl, i) => <div key={i} style={{ display: "flex", gap: 10, marginBottom: 9, padding: "10px 14px", background: "#ffffff55", border: `1px solid ${c}18`, borderRadius: 8 }}><span style={{ color: c, fontFamily: "'Inter', sans-serif", fontSize: "0.68rem", fontWeight: 700, flexShrink: 0 }}>{String(i + 1).padStart(2, "0")}</span><span style={{ fontSize: "0.77rem", color: "#374151", lineHeight: 1.6, fontFamily: "'Inter', sans-serif" }}>{cl}</span></div>)}</div>}
@@ -434,7 +429,7 @@ export default function App() {
   };
 
   // ─── NEW state ──────────────────────────────────────────────────────────────
-  const [selectedModel, setSelectedModel] = useState({ provider: "groq", model: "llama-3.3-70b-versatile" });
+  const [selectedModel, setSelectedModel] = useState({ provider: "groq", model: "openai/gpt-oss-120b" });
   const [ragStatus, setRagStatus] = useState({ indexed: false, chunks: 0 });
   const [ragSources, setRagSources] = useState([]);
   const [imageContext, setImageContext] = useState(null);
@@ -498,7 +493,7 @@ export default function App() {
 
   // ─── Stable Groq fallback call (never fails silently) ────────────────────────
   const callGroqStable = useCallback(async (prompt) => {
-    const FALLBACK_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it"];
+    const FALLBACK_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
     for (const fallbackModel of FALLBACK_MODELS) {
       try {
         const controller = new AbortController();
@@ -564,7 +559,7 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: model || "llama-3.3-70b-versatile",
+          model: model || "openai/gpt-oss-120b",
           max_tokens: 2000,
           temperature: 0.7,
           messages: [{ role: "user", content: prompt }],
