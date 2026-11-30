@@ -38,6 +38,7 @@ import {
   deleteDebate,
   clearDebates,
   getUserStats,
+  pingDatabase,
 } from "./database.js";
 
 dotenv.config();
@@ -81,18 +82,28 @@ const upload = multer({
   },
 });
 
+// ─── Health check (for uptime pingers — keeps Render + Supabase awake) ────────
+app.get("/api/health", async (req, res) => {
+  try {
+    const db = await pingDatabase();
+    res.json({ ok: true, db });
+  } catch (e) {
+    res.status(503).json({ ok: false, db: false, error: e.message });
+  }
+});
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // AUTH & DATABASE ROUTES
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // Register a new user
-app.post("/api/auth/register", (req, res) => {
+app.post("/api/auth/register", async (req, res) => {
   try {
     const { email, name, password } = req.body;
     if (!email || !name || !password) {
       return res.status(400).json({ error: "All fields are required." });
     }
-    const user = registerUser(email.trim().toLowerCase(), name.trim(), password);
+    const user = await registerUser(email.trim().toLowerCase(), name.trim(), password);
     res.json({ success: true, user });
   } catch (e) {
     res.status(409).json({ error: e.message });
@@ -100,13 +111,13 @@ app.post("/api/auth/register", (req, res) => {
 });
 
 // Login
-app.post("/api/auth/login", (req, res) => {
+app.post("/api/auth/login", async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
       return res.status(400).json({ error: "Email and password are required." });
     }
-    const user = loginUser(email.trim().toLowerCase(), password);
+    const user = await loginUser(email.trim().toLowerCase(), password);
     res.json({ success: true, user });
   } catch (e) {
     res.status(401).json({ error: e.message });
@@ -114,11 +125,11 @@ app.post("/api/auth/login", (req, res) => {
 });
 
 // Get all debates for a user
-app.get("/api/debates", (req, res) => {
+app.get("/api/debates", async (req, res) => {
   const userId = parseInt(req.query.userId);
   if (!userId) return res.status(400).json({ error: "userId is required" });
   try {
-    const debates = getDebates(userId);
+    const debates = await getDebates(userId);
     res.json({ debates });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -126,11 +137,11 @@ app.get("/api/debates", (req, res) => {
 });
 
 // Save a new debate
-app.post("/api/debates", (req, res) => {
+app.post("/api/debates", async (req, res) => {
   const { userId, debate } = req.body;
   if (!userId || !debate) return res.status(400).json({ error: "userId and debate are required" });
   try {
-    saveDebate(userId, debate);
+    await saveDebate(userId, debate);
     res.json({ success: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -138,11 +149,11 @@ app.post("/api/debates", (req, res) => {
 });
 
 // Clear all debates for a user
-app.delete("/api/debates/clear", (req, res) => {
+app.delete("/api/debates/clear", async (req, res) => {
   const userId = parseInt(req.query.userId);
   if (!userId) return res.status(400).json({ error: "userId is required" });
   try {
-    const count = clearDebates(userId);
+    const count = await clearDebates(userId);
     res.json({ success: true, cleared: count });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -150,11 +161,11 @@ app.delete("/api/debates/clear", (req, res) => {
 });
 
 // Delete a single debate
-app.delete("/api/debates/:id", (req, res) => {
+app.delete("/api/debates/:id", async (req, res) => {
   const userId = parseInt(req.query.userId);
   if (!userId) return res.status(400).json({ error: "userId is required" });
   try {
-    const deleted = deleteDebate(userId, req.params.id);
+    const deleted = await deleteDebate(userId, req.params.id);
     res.json({ success: deleted });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -162,11 +173,11 @@ app.delete("/api/debates/:id", (req, res) => {
 });
 
 // Get user stats
-app.get("/api/stats", (req, res) => {
+app.get("/api/stats", async (req, res) => {
   const userId = parseInt(req.query.userId);
   if (!userId) return res.status(400).json({ error: "userId is required" });
   try {
-    const stats = getUserStats(userId);
+    const stats = await getUserStats(userId);
     res.json(stats);
   } catch (e) {
     res.status(500).json({ error: e.message });

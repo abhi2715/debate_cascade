@@ -182,6 +182,10 @@ npm run build
 
 Never commit `.env`. Always set environment variables via your host's secrets manager.
 
+**Database:** accounts and debate history live in Supabase Postgres, because free hosts like Render wipe the local disk whenever the service sleeps or redeploys. Set `DATABASE_URL` to the Supabase **Session pooler** connection string (Supabase dashboard → Connect).
+
+**Keep it awake on Render's free tier:** point a free uptime monitor (e.g. UptimeRobot) at `https://<your-app>.onrender.com/api/health` every 10 minutes. The free tier otherwise sleeps after 15 idle minutes and takes ~50s to wake. The health check also queries the database, which keeps the Supabase project from pausing.
+
 ---
 
 ## Troubleshooting
