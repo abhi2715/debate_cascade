@@ -589,6 +589,34 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log(`   NASA:    ${process.env.NASA_API_KEY ? "✅ ready" : "❌ MISSING"}`);
   console.log(`   Serper:  ${process.env.SERPER_API_KEY ? "✅ ready" : "❌ MISSING"}`);
   console.log(``);
+  startKeepAlive();
 });
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// KEEP-ALIVE — Render's free tier sleeps after 15 idle minutes (~50s cold start).
+// Ping our own public URL every 5 minutes so it never goes idle. The request goes
+// out through Render's proxy, so it counts as real traffic. /api/health also
+// queries the database, which keeps the Supabase free project from pausing.
+// Render sets RENDER_EXTERNAL_URL automatically; locally this does nothing.
+// ═══════════════════════════════════════════════════════════════════════════════
+function startKeepAlive() {
+  const baseUrl = process.env.KEEP_ALIVE_URL || process.env.RENDER_EXTERNAL_URL;
+  if (!baseUrl) return;
+
+  const url = `${baseUrl.replace(/\/$/, "")}/api/health`;
+  const INTERVAL_MS = 5 * 60 * 1000;
+
+  const ping = async () => {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+      if (!r.ok) console.warn(`⏰ Keep-alive ping got HTTP ${r.status}`);
+    } catch (e) {
+      console.warn("⏰ Keep-alive ping failed:", e.message);
+    }
+  };
+
+  setInterval(ping, INTERVAL_MS).unref();
+  console.log(`   ⏰ Keep-alive: pinging ${url} every 5 min`);
+}
 
 export default app;
