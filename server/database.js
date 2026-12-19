@@ -34,8 +34,51 @@ if (pool) {
   console.warn("   💾 DATABASE_URL not set — accounts and debate history are disabled");
 }
 
+// Idempotent schema bootstrap — creates tables on first use so a fresh
+// database (e.g. a new Supabase project) works without manual migrations.
+const SCHEMA_SQL = `
+  CREATE TABLE IF NOT EXISTS users (
+    id            BIGSERIAL PRIMARY KEY,
+    email         TEXT NOT NULL UNIQUE,
+    name          TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  CREATE TABLE IF NOT EXISTS debates (
+    id          TEXT PRIMARY KEY,
+    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    question    TEXT NOT NULL,
+    answer      TEXT,
+    decision    TEXT,
+    uncertainty DOUBLE PRECISION,
+    trace       JSONB,
+    model       TEXT,
+    live_type   TEXT,
+    rag_sources JSONB,
+    "timestamp" BIGINT,
+    date        TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  CREATE INDEX IF NOT EXISTS idx_debates_user_created ON debates (user_id, created_at DESC);
+`;
+
+let schemaReady = null;
+function ensureSchema() {
+  if (!schemaReady) {
+    schemaReady = pool.query(SCHEMA_SQL).then(
+      () => console.log("   💾 Database schema ready"),
+      (err) => {
+        schemaReady = null; // retry on next query
+        throw err;
+      }
+    );
+  }
+  return schemaReady;
+}
+
 async function query(text, params) {
   if (!pool) throw new Error("Database not configured. Set DATABASE_URL.");
+  await ensureSchema();
   return pool.query(text, params);
 }
 
