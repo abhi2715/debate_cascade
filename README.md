@@ -184,7 +184,7 @@ Never commit `.env`. Always set environment variables via your host's secrets ma
 
 **Database:** accounts and debate history live in Supabase Postgres, because free hosts like Render wipe the local disk whenever the service sleeps or redeploys. Set `DATABASE_URL` to the Supabase **Session pooler** connection string (Supabase dashboard → Connect).
 
-**Keep it awake on Render's free tier:** the server pings its own `/api/health` every 5 minutes (using the `RENDER_EXTERNAL_URL` Render sets automatically), so the free service never hits the 15-minute idle sleep. The health check also queries the database, which keeps the Supabase free project from pausing. On other hosts, set `KEEP_ALIVE_URL` to the public URL to enable it.
+**Render free tier:** the service sleeps after 15 idle minutes and takes ~50s to wake on the next request. There is no self-ping; that kind of keep-alive traffic can get a free service suspended.
 
 ---
 
